@@ -6,12 +6,15 @@ const Gig=(()=>{
   const SHOUT={hot:['ONE MORE!','I love this one!','Louder!','Sing it!','Best night ever','My voice is gone','Marry me!','Again! Again!'],warm:['Ooh, this one','Nice!','Turn it up a bit','Who are they?','Good, aren\'t they','I know this bit'],cold:['Is this the support?','Another drink?','Hmm','When is the last bus?','Play something fast','I think I left the oven on']};
   let g=null;
   const img=(svg,vb='-120 -245 240 260',w=480,h=520)=>{const i=new Image();i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}">${svg}</svg>`);return i};
+  // pictures drawn to canvas cannot see the page's fonts, so the lettering travels inside them
+  let fontCss='';fetch('fonts/shrikhand.woff2').then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;const f=new FileReader();f.onload=()=>fontCss=`<style>@font-face{font-family:Shrikhand;src:url(${f.result})}</style>`;f.readAsDataURL(b)}).catch(()=>{});
+  const touch=matchMedia('(pointer:coarse)').matches;
   const prod=id=>g.prod.includes(id);
   function start({s,gig,songs,level,done}){
     const root=document.getElementById('gig'),cv=root.querySelector('canvas'),v=venueOf(gig.venue);Music.init();const fest=gig.slot!==undefined;
     g={s,v,gig,fest,songs:[...songs],level:LEVELS[level],key:level,done,root,cv,c:cv.getContext('2d'),i:-1,crowd:fest?40:46,combo:0,best:0,hits:0,max:0,holds:0,lift:0,liftT:0,lifts:0,flash:[0,0,0,0],held:[0,0,0,0],ptr:{},pops:[],talk:[],conf:[],burst:[],notes:[],trace:[],paused:false,over:false,prod:fest?[]:PROD.filter(p=>s.opts.prod.includes(p.id)&&v.tier&&!(p.min>v.tier)).map(p=>p.id)};
     if(prod('supp'))g.crowd+=12;
-    g.bg=img(stageBack(roomKey(v)),'0 0 1200 500',1600,667);
+    g.bg=img(fontCss+Venue.back(Venue.key(v)),'0 0 1200 500',1600,667);
     g.acts=[{im:img(person(s.stageLook||s.look,{pose:'play',inst:s.inst})),x:s.band.length?-.05:0,k:1.12}];
     s.band.forEach((b,i)=>g.acts.push({im:img(person(b.look,{pose:b.role==='drums'?'drums':b.role==='bass'?'bass':'play',inst:b.role==='keys'?'keys':'guitar'})),x:b.role==='drums'?.17:b.role==='bass'?.46:b.role==='keys'?-.4:-.72,k:b.role==='drums'?.86:.98,back:b.role==='drums'}));
     g.acts.sort((a,b)=>(b.back?1:0)-(a.back?1:0));
@@ -20,7 +23,7 @@ const Gig=(()=>{
     addEventListener('resize',size);addEventListener('keydown',kd);addEventListener('keyup',ku);cv.addEventListener('pointerdown',pd);addEventListener('pointerup',pu);addEventListener('pointercancel',pu);document.addEventListener('visibilitychange',vis);
     root.querySelector('#gpause').onclick=pause;root.querySelector('#gskip').onclick=skip;root.querySelector('#glift').onclick=lift;
     Music.volume(s.opts.vol/100);Music.crowd(.05);requestAnimationFrame(loop);
-    ask(`<h2>${escx(v.n)}</h2><p>${cityOf(v.c).n}. ${songs.length>1?songs.length+' songs':'One song'} tonight. Hit each note as it reaches the line${level==='easy'?'':', and keep long ones held down'}.</p><p class="keys"><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd> or arrow keys, or tap the lanes.</p><p class="keys"><kbd class="w">Space</kbd> when the yellow bar is full, to lift the room.</p><button class="go" data-g="go">Walk on</button>`,()=>next());
+    ask(`<h2>${escx(v.n)}</h2><p>${cityOf(v.c).n}. ${songs.length>1?songs.length+' songs':'One song'} tonight. Hit each note as it reaches the line${level==='easy'?'':', and keep long ones held down'}.</p>${touch?'<p>Tap the four lanes. Use both thumbs. When the yellow bar is full, press the Lift button that appears.</p>':'<p class="keys"><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd> or arrow keys, or tap the lanes.</p><p class="keys"><kbd class="w">Space</kbd> when the yellow bar is full, to lift the room.</p>'}<button class="go" data-g="go">Walk on</button>`,()=>next());
   }
   function ask(h,fn){const o=g.root.querySelector('.gask');o.innerHTML=h;o.hidden=false;o.onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;o.hidden=true;fn(b.dataset.g)};o.querySelector('button')?.focus()}
   function next(){
@@ -72,8 +75,8 @@ const Gig=(()=>{
     if(prod('vis')&&T>0){const n=16,vw=Math.min(w*.7,620);for(let i=0;i<n;i++){const hh=calm?30:(Math.abs(Math.sin(beat*1.7+i*.8))*.7+.3)*h*.13*(.5+g.crowd/120);c.globalAlpha=.55;c.fillStyle=cols[(i+Math.floor(beat/4))%4];c.fillRect(w/2-vw/2+i*vw/n+2,h*.27-hh/2,vw/n-4,hh)}c.globalAlpha=1}
     if(T>=2){c.fillStyle='#16080f';c.fillRect(0,0,w,14);for(let i=0;i<nb*2;i++){c.fillStyle=cols[(i+Math.floor(beat))%4];c.fillRect(w*(i+.5)/(nb*2)-9,12,18,9)}}
     // stage, speakers, players
-    c.fillStyle='#a5492f';c.fillRect(0,fl-h*.07,w,h*.5);c.fillStyle='#e8876a';c.fillRect(0,fl-h*.07,w,4);c.fillStyle='#5a1a1f';c.fillRect(0,fl+h*.045,w,h);
-    const ph=Math.min(h*.4,300),sp=Math.min(w*.42,ph*1.35);
+    {const f=Venue.floor(Venue.key(g.v));c.fillStyle=shade(f,.92);c.fillRect(0,fl-h*.07,w,h*.5);c.strokeStyle=shade(f,.7);c.lineWidth=1.5;for(let i=-9;i<10;i++){c.beginPath();c.moveTo(w/2+i*w*.07,fl-h*.07);c.lineTo(w/2+i*w*.12,fl+h*.05);c.stroke()}c.fillStyle=shade(f,1.35);c.fillRect(0,fl-h*.07,w,3)}c.fillStyle='#5a1a1f';c.fillRect(0,fl+h*.045,w,h);
+    const ph=Math.min(h*.4,300,w*(g.acts.length>2?.5:.72)),sp=Math.min(w*.42,ph*1.35);
     [-1,1].forEach(d=>{const sx=w/2+d*Math.min(w*.46,sp*1.25),sh=Math.min(ph*(T>=3?1:.5),w*.34);c.fillStyle='#1d1420';c.fillRect(sx-sh*.2,fl-sh,sh*.4,sh);c.fillStyle='#5d4a50';for(let i=0;i<(T>=3?3:2);i++){c.beginPath();c.arc(sx,fl-sh*(.2+i*.3),sh*.12*(1+bob*.08),0,7);c.fill()}});
     if(prod('pyro')&&!calm&&g.h&&(up||beat%16<1.2&&beat>8))[-.8,-.3,.3,.8].forEach((d,i)=>{const fx=w/2+d*sp*1.1,fh=ph*(.5+Math.random()*.35);[['#e2572b',1],['#ffd36b',.62],['#fff3ef',.3]].forEach(([k,m])=>{c.fillStyle=k;c.globalAlpha=.85;c.beginPath();c.moveTo(fx-12*m,fl-h*.05);c.quadraticCurveTo(fx-16*m,fl-fh*m*.6,fx+Math.sin(beat*9+i)*6,fl-fh*m);c.quadraticCurveTo(fx+16*m,fl-fh*m*.6,fx+12*m,fl-h*.05);c.fill()})});c.globalAlpha=1;
     g.acts.forEach((a,i)=>{const k=ph*a.k,ax=w/2+a.x*sp,ay=fl+(a.back?-h*.03:h*.02),hop=calm?0:Math.abs(Math.sin((beat+i*.25)*Math.PI))*(up?11:5)*(.4+g.crowd/90);c.fillStyle='rgba(20,4,10,.35)';c.beginPath();c.ellipse(ax,ay,k*.24,k*.035,0,0,7);c.fill();if(a.im.complete&&a.im.naturalWidth)c.drawImage(a.im,ax-k*.4615,ay-k*.942-hop,k*.923,k)});
@@ -88,7 +91,7 @@ const Gig=(()=>{
     c.strokeStyle=up?'rgba(255,217,214,.5)':'rgba(255,217,214,.22)';c.lineWidth=1.5;for(let l=0;l<=4;l++){c.beginPath();c.moveTo(X(l,0),ty);c.lineTo(X(l,kb),h);c.stroke()}
     const ahead=g.key==='hard'?1.35:1.75,K=q=>{const k=1-(q-t)/ahead;return k<=0?0:k**1.5};
     if(g.h){const b0=Math.ceil(g.h.pos());for(let b=b0;b<b0+8;b++){const k=K(b*g.h.spb);if(k>0){c.globalAlpha=b%4?.12:.34;c.beginPath();c.moveTo(X(0,k),Y(k));c.lineTo(X(4,k),Y(k));c.stroke()}}c.globalAlpha=1}
-    for(let l=0;l<4;l++){const x0=X(l,1),x1=X(l+1,1),r=(x1-x0)/2;c.strokeStyle=LANE[l];c.lineWidth=3;c.beginPath();c.ellipse((x0+x1)/2,hy,r*.72,r*.34,0,0,7);c.stroke();if(w>620){c.fillStyle='rgba(255,233,226,.75)';c.font='600 15px '+FONT;c.fillText(KEYS[l].toUpperCase(),(x0+x1)/2,hy+r*.34+24)}}
+    for(let l=0;l<4;l++){const x0=X(l,1),x1=X(l+1,1),r=(x1-x0)/2;c.strokeStyle=LANE[l];c.lineWidth=3;c.beginPath();c.ellipse((x0+x1)/2,hy,r*.72,r*.34,0,0,7);c.stroke();if(w>620&&!touch){c.fillStyle='rgba(255,233,226,.75)';c.font='600 15px '+FONT;c.fillText(KEYS[l].toUpperCase(),(x0+x1)/2,hy+r*.34+24)}}
     if(g.h)for(let i=g.notes.length-1;i>=0;i--){const n=g.notes[i];
       if(n.hold&&!n.full&&!n.broke&&(!n.done||n.on)){const k0=K(n.t+n.hold),k1=n.on?1:Math.min(1.15,K(n.t));if(k1>0&&k1>k0){c.globalAlpha=n.on?.85:.5;c.fillStyle=LANE[n.l];quad(n.l+.34,n.l+.66,k0,k1);c.globalAlpha=1}}
       if(n.done&&n.hit)continue;const k=K(n.t);if(k<=0||k>1.25)continue;const x0=X(n.l,k),x1=X(n.l+1,k),r=(x1-x0)/2,x=(x0+x1)/2,y=Y(k);c.globalAlpha=n.done?.3:1;c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(x,y+r*.16,r*.7,r*.33,0,0,7);c.fill();c.fillStyle=LANE[n.l];c.beginPath();c.ellipse(x,y,r*.7,r*.33,0,0,7);c.fill();c.fillStyle='rgba(255,255,255,.65)';c.beginPath();c.ellipse(x,y-r*.07,r*.4,r*.13,0,0,7);c.fill();c.globalAlpha=1}

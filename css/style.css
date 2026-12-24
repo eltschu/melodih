@@ -208,3 +208,4 @@ main{padding-left:max(26px,env(safe-area-inset-left));padding-right:max(26px,env
 .ghud{top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));right:calc(14px + env(safe-area-inset-right))}
 .foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 @media(max-width:960px){main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:calc(100px + env(safe-area-inset-bottom))}#toast{bottom:calc(78px + env(safe-area-inset-bottom))}}
+.skyl{border-radius:12px;overflow:hidden}.skyl svg{width:100%;height:clamp(110px,17vw,190px)}
