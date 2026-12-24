@@ -12,7 +12,7 @@ function migrate(s){
   s.opts.prod=s.opts.prod||[];s.opts.price=s.opts.price??1;s.stats.bestWeek=s.stats.bestWeek||0;s.stats.sales=s.stats.sales||0;
   if(!s.wd){s.wd={art:[],news:[],on:[],cap:{},shut:{},drift:{},jab:null};RIVALS.forEach(n=>s.wd.art.push(mkArtist(s,n)));for(let i=0;i<6;i++)s.wd.art.push(mkArtist(s));Object.keys(GENRES).forEach(g=>s.wd.drift[g]=rnd(-.01,.01));news(s,'Welcome to Marlow Bay','Population 180,000, not counting gulls.','place');news(s,fill(pick(ANEWS.odd),{a:pick(s.wd.art).n}),'','odd')}
   s.songs.forEach(x=>{if(x.hook===undefined&&x.mel)x.hook=analyse(x,[]).hook});
-  lifeInit(s);return s;
+  if(s.rank===undefined)s.rank=rankN(s);designInit(s);lifeInit(s);return s;
 }
 function mkArtist(s,n){const used=new Set(s.wd.art.map(a=>a.n));while(!n||used.has(n))n=pick(BANDA)+' '+pick(BANDB);return{id:uid(),n,g:pick(Object.keys(GENRES)),fans:Math.round(10**rnd(3.2,6.6)),heat:rnd(.4,1.4),rel:Math.round(rnd(25,50)),recs:Math.floor(rnd(6)),look:randLook()}}
 const news=(s,h,x='',k='',me)=>{s.wd.news.unshift({w:s.week,h,x,k,me:!!me});if(s.wd.news.length>70)s.wd.news.length=70};
@@ -132,7 +132,7 @@ function finishGig(s,g,perf,ids,o={}){
   const v=venueOf(g.venue),cap=vcap(s,v),list=gigSongs(s,ids),q=list.reduce((a,b)=>a+(b.craft||30),0)/list.length,draw=drawFor(s,v.c),slot=g.slot!==undefined?SLOTS[g.slot]:null,PR=slot||!v.tier?PRICES[1]:PRICES[s.opts.price],prod=(slot?[]:PROD.filter(p=>s.opts.prod.includes(p.id)&&!(p.min>v.tier)&&v.tier));
   let ppl=slot?cap*slot.fill*rnd(.85,1.05):Math.min(cap,draw*PR.draw*rnd(.82,1.18)+cap*[.55,.3,.17,.1,.06,.04,.03][v.tier]*rnd(.8,1.3));ppl=Math.max(4,Math.round(ppl));const full=ppl>=cap*.97;
   const bandS=s.band.length?s.band.reduce((a,b)=>a+(b.trait==='steady'?b.skill+6:b.skill),0)/s.band.length:0,big2=v.tier>=2&&s.band.length<2?-9:0,set=setRead(s,ids,v),L=s.stageLook||s.look,style=styleScore(L,s.genre);
-  let sat=perf*.44+q*.2+s.sk.stage*.12+(s.band.length?(s.tight*.1+bandS*.08):s.sk.play*.13)+5+big2+(set.total-50)*.09+style*.025+(perk(s,'show')?4:0);
+  let sat=perf*.44+q*.2+s.sk.stage*.12+(s.band.length?(s.tight*.1+bandS*.08):s.sk.play*.13)+5+big2+(set.total-50)*.09+style*.025+(perk(s,'show')?4:0)+(slot?0:designScore(s,v));
   let pc=0;prod.forEach(p=>{pc+=p.p(v.tier);sat+=typeof p.sat==='function'?p.sat(v.tier):p.sat||0;if(p.seg)feels(s,p.seg);if(p.e)s.energy=clamp(s.energy+p.e)});
   if(has(s,'amp'))sat+=3;if(has(s,'lights')&&v.tier>1)sat+=4;if(has(s,'vintage'))sat+=2;if(s.band.some(b=>b.trait==='showboat'))sat+=2.5;if(s.energy<20)sat-=8;if(o.encore)sat+=4;sat=clamp(sat+rnd(-3,3));
   const fee=slot?slot.pay:v.tier===0?Math.round(ppl*rnd(.6,1.3)*(sat/45)):Math.round(ppl*TICKET[v.tier]*PR.k*[0,.5,.45,.36,.24,.15,.11][v.tier]),merch=has(s,'merch')?Math.round(ppl*.11*(sat/55)*(9+v.tier*2)*(s.seg.core.m/60)):0;

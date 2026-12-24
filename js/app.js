@@ -17,6 +17,7 @@ function eventDlg(id){const E=EVENTS.find(x=>x.id===id);open(`<h2>${E.t}</h2><p>
 function summary(R){
   const w=R.awards,al=R.album&&S.rel.find(r=>r.id===R.album.id),first=S.rel.find(r=>r.type==='Album'&&r.week===S.week-2),said=S.feed.filter(f=>f.w===S.week-1).slice(0,2);
   open(`<h2>Week ${weekOf({week:S.week-1})} is done</h2><dl class="tiles sm"><div><dt>New fans</dt><dd>${R.fans>=0?'+':'−'}${big(Math.abs(R.fans))}</dd></div><div><dt>Plays</dt><dd>${big(R.streams)}</dd></div><div><dt>Approval</dt><dd>${Math.round(R.app)}</dd></div><div><dt>Cash</dt><dd>${cash(S.money)}</dd></div></dl>
+  ${R.rank?`<div class="note"><span><b>You are now: ${R.rank.toLowerCase()}</b><br>${big(fans(S))} people would call themselves fans.</span></div>`:''}
   ${al?`<div class="card"><div class="pickc"><div>${cover(al.cover,al.title,S.name)}</div><div class="sec"><h3>${e(al.title)} is out today</h3>${reviews(al)}</div></div></div>`:''}${first?`<div class="note"><span><b>${e(first.title)}, first week</b><br>${big(first.streams)} plays and ${big(first.phys||0)} copies sold.</span></div>`:''}
   ${R.news.length?`<ul>${R.news.map(n=>`<li>${e(n)}</li>`).join('')}</ul>`:''}
   ${w?`<div class="card"><h3>The Golden Reel Awards</h3>${w.map(c=>`<p><b>${c.n}</b><br>${c.me?`You won, for ${e(c.by||'your year')}.`:`${e(c.w)}. ${c.nom?'You were nominated.':''}`}</p>`).join('')}</div>`:''}
@@ -35,7 +36,7 @@ function preGig(g){
   const v=venueOf(g.venue),mx=setMax(g),fest=g.slot!==undefined,R=roomOf(v),pool=S.songs.filter(x=>x.status!=='draft').sort((a,b)=>b.craft-a.craft);
   if(pg?.g!==g){const fit=[...pool].sort((a,b)=>b.craft+(R.f(b)?9:0)-a.craft-(R.f(a)?9:0));pg={g,ids:bestOrder(fit.slice(0,mx).map(x=>x.id))}}
   const rd=setRead(S,pg.ids,v),opts=PROD.filter(p=>!(p.min>v.tier)),cost=S.opts.prod.reduce((a,id)=>a+(opts.find(p=>p.id===id)?.p(v.tier)||0),0);
-  open(`<div class="vhero">${roomPic(Venue.key(v))}<div><h2>Tonight: ${e(v.n)}</h2><p>${cityOf(v.c).n}, ${DAYS[g.day]}. ${fest?SLOTS[g.slot].n+'.':`Room for ${vcap(S,v).toLocaleString('en-US')}.`} The crowd likes: ${R.w.toLowerCase()}.</p></div></div>
+  open(`<div class="vhero">${roomPic(Venue.key(v),designArt(S,v))}<div><h2>Tonight: ${e(v.n)}</h2><p>${cityOf(v.c).n}, ${DAYS[g.day]}. ${fest?SLOTS[g.slot].n+'.':`Room for ${vcap(S,v).toLocaleString('en-US')}.`} The crowd likes: ${R.w.toLowerCase()}.</p></div></div>
   <div class="comp half"><div class="sec"><div class="head"><h3>Set list, up to ${mx}</h3><button data-a="order">Best order</button></div><div class="opt scr" style="max-height:290px">${pool.map(x=>`<button data-a="set" data-v="${x.id}" aria-pressed="${pg.ids.includes(x.id)}"><span>${pg.ids.includes(x.id)?pg.ids.indexOf(x.id)+1+'. ':''}${e(x.title)}</span><small>${songLine(x)}, craft ${Math.round(x.craft)}${R.f(x)?', suits this room':''}</small></button>`).join('')}</div>
   <div class="card">${meter('Set list',rd.total,1)}<ul>${rd.tips.map(t=>`<li>${e(t)}</li>`).join('')}</ul></div></div>
   <div class="sec">${fest||!v.tier?'':`<fieldset><legend>Ticket price</legend>${chips('price',PRICES.map((p,i)=>[i,p.n]),S.opts.price)}<small>${['More people, happier fans, less money.','Nobody complains.','More money, fewer people, and some will say so.'][S.opts.price]}</small></fieldset><fieldset><legend>The show${cost?`, ${money(cost)}`:''}</legend><div class="opt">${opts.map(p=>`<button data-a="prod" data-v="${p.id}" aria-pressed="${S.opts.prod.includes(p.id)}"><span>${p.n}${p.p(v.tier)?`, ${money(p.p(v.tier))}`:''}</span><small>${p.d}</small></button>`).join('')}</div></fieldset>`}
@@ -53,9 +54,10 @@ function gigDone(r){
 // ---------- every click ----------
 const A={
  full(){Shell.toggle()},
- continue(){Shell.auto();const s=A.old;S=s;tab='week';sel=S.day<7?S.day:0;cap=null;scene={k:'room',pose:'play',tod:'dusk'};render()},
+ continue(v){Shell.auto();const s=readLocal(+v);if(!s)return startScreen();useSlot(+v);S=s;tab='week';sel=S.day<7?S.day:0;cap=null;scene={k:'room',pose:'play',tod:'dusk'};render()},
  wset(v){const L=S?(sub.wear?S.stageLook:S.look):nu.look;wearSet(L,+v);if(S){save();const y=scrollY;render();scrollTo(0,y)}else{const y=$('.body').scrollTop;creator();$('.body').scrollTop=y}},saveo(v){const L=sub.wear?S.stageLook:S.look;S.outfits[+v]=Object.fromEntries(WEARK.map(k=>[k,L[k]||0]));save();render();toast(`Saved as outfit ${+v+1}.`)},wearo(v){Object.assign(sub.wear?S.stageLook:S.look,S.outfits[+v]);save();render()},
- create(){Shell.auto();creator();scrollTo(0,0)},back(){startScreen(A.old)},ntab(v){nu.t=v;creator();$('.body').scrollTop=0},npose(v){nu.pose=v;creator()},
+ create(){if(!freeSlot())return toast('All four careers are taken. Delete one to start another.');Shell.auto();nu=nu||freshNu();creator();scrollTo(0,0)},back(){startScreen()},
+ del(v){const s=readLocal(+v);if(!s)return;open(`<h2>Delete ${e(s.name)}?</h2><p>${plur(s.week-1,'week')} of work, ${plur(s.songs.length,'song')} and ${big(fans(s))} fans. There is no way to get it back.</p><div class="row"><button data-a="delyes" data-v="${v}">Delete this career</button><button class="go" data-a="shut">Keep it</button></div>`)},delyes(v){ls(keyOf(+v),null);store?.at(+v).set({json:'',saved:Date.now()}).catch(()=>{});shut();startScreen()},ntab(v){nu.t=v;creator();$('.body').scrollTop=0},npose(v){nu.pose=v;creator()},
  nperk(v){const i=nu.perks.indexOf(v);if(i>=0)nu.perks.splice(i,1);else{if(nu.perks.length>1)nu.perks.shift();nu.perks.push(v)}const t=$('.body').scrollTop;creator();$('.body').scrollTop=t},
  perks(){A.pk=[...S.perks];open(`<h2>Choose two strengths</h2><p>They last for your whole career.</p>${perkList(A.pk,'gperk')}<button class="go" data-a="perkok" ${A.pk.length<2?'disabled':''}>That is me</button>`)},
  gperk(v){const i=A.pk.indexOf(v);if(i>=0)A.pk.splice(i,1);else{if(A.pk.length>1)A.pk.shift();A.pk.push(v)}const k=A.pk;again(()=>{open(`<h2>Choose two strengths</h2><p>They last for your whole career.</p>${perkList(k,'gperk')}<button class="go" data-a="perkok" ${k.length<2?'disabled':''}>That is me</button>`)})},
@@ -79,12 +81,14 @@ const A={
  ev(v,b){const r=resolveEvent(S,b.dataset.id,+v);save();open(`<h2>${EVENTS.find(x=>x.id===b.dataset.id).t}</h2><p>${r.text}</p><p class="ups"><b>${r.up.join(', ')}</b></p><button class="go" data-a="resume">Carry on</button>`,0,1);render()},
  resume(){shut();render();runWeek()},
  compose(){compose()},edit(v){compose(S.songs.find(x=>x.id===v))},record(v){stopSong();recordDlg(v)},
- cplay(){if(C.h?.alive){Music.stop();$('#cplay').textContent='Play it'}else{stopSong();Music.volume(S.opts.vol/100);Music.mix(GENRES[C.d.genre].mix);C.h=Music.play(C.d,{kind:'hook',loop:true});$('#cplay').textContent='Stop'}},
- cnew(){push();C.d.mel=genMelody(C.d.genre,C.d.prog);touched()},
- cvar(){push();const m=C.d.mel,on=m.map((x,i)=>x>=0?i:-1).filter(i=>i>=0);for(let k=0;k<3&&on.length;k++){const i=pick(on);if(rnd()<.3){const j=(i+1)%32;if(m[j]<0){m[j]=m[i];m[i]=-1}}else m[i]=clamp(m[i]+pick([-2,-1,1,2]),0,7)}touched()},
- cclear(){push();C.d.mel.fill(-1);touched()},
- cundo(){const u=C.undo.pop();if(!u)return;const o=JSON.parse(u);Object.assign(C.d,{mel:o.m,prog:o.p,groove:o.g,bpm:o.b,key:o.k,mode:o.o,genre:o.n,theme:o.t});const on=C.h?.alive;drawCompose();if(on){$('#cplay').textContent='Stop';restartLoop()}},
- cdone(){const d=C.d;d.title=d.title.trim()||songTitle(d.theme);if(!d.mel.some(x=>x>=0))return toast('Draw at least a few notes first.');let c;if(C.edit){const i=S.songs.findIndex(x=>x.id===d.id);c=craftOf(S,d);d.craft=c.total;d.q=d.craft*.7;S.songs[i]=d}else c=writeSong(S,d);C=null;stopSong();save();render();open(`<h2>“${e(d.title)}”</h2><p><span class="num">${Math.round(d.craft)}</span> craft. ${d.craft>=75?'You play it four times in a row. This is the one.':d.craft>=55?'That is a proper song.':d.craft>=38?'It has something. The next will have more.':'Everybody writes a few of these.'}</p><p class="lyr">${themeLines(d).map(e).join('<br>')}</p><div class="row"><button class="go" data-a="record" data-v="${d.id}">Record it</button><button data-a="shut">Keep it on paper</button></div>`)},
+ cplay(v){const on=C.h?.alive&&C.kind===(v||'part');Music.stop();C.h=null;if(!on){stopSong();C.kind=v||'part';startDesk()}deskBtns()},
+ cpart(v){C.part=v;C.pg=0;const on=C.h?.alive&&C.kind==='part';drawCompose();if(on)startDesk();deskBtns()},cpg(v){C.pg=+v;drawGrid()},
+ cadd(v){if(C.d.form.length>=11)return toast('Eleven sections is plenty.');push();const f=C.d.form,i=f.lastIndexOf('end');v==='end'||i<0||i<f.length-1?f.push(v):f.splice(i,0,v);drawForm();touched()},cdel(v){if(C.d.form.length<3)return;push();C.d.form.splice(+v,1);drawForm();touched()},cmv(v){const f=C.d.form,i=+v;if(!i)return;push();[f[i-1],f[i]]=[f[i],f[i-1]];drawForm();touched();$(`#cform [data-a=cmv][data-v="${i-1}"]`)?.focus()},
+ cnew(){push();C.d[C.part]=genPart(C.d.genre,C.d.prog,C.part);touched()},
+ cvar(){push();const m=C.d[C.part],on=m.map((x,i)=>x>=0?i:-1).filter(i=>i>=0);for(let k=0;k<3&&on.length;k++){const i=pick(on);if(rnd()<.3){const j=(i+1)%32;if(m[j]<0){m[j]=m[i];m[i]=-1}}else m[i]=clamp(m[i]+pick([-2,-1,1,2]),0,7)}touched()},
+ cclear(){push();C.d[C.part].fill(-1);touched()},
+ cundo(){const u=C.undo.pop();if(!u)return;Object.assign(C.d,JSON.parse(u));const on=C.h?.alive;drawCompose();if(on)startDesk();deskBtns()},
+ cdone(){const d=C.d;d.title=d.title.trim()||songTitle(d.theme);if(!d.mel.some(x=>x>=0))return toast('Draw at least a few chorus notes first.');let c;if(C.edit){const i=S.songs.findIndex(x=>x.id===d.id);c=craftOf(S,d);d.craft=c.total;d.q=d.craft*.7;S.songs[i]=d}else c=writeSong(S,d);C=null;stopSong();save();render();open(`<h2>“${e(d.title)}”</h2><p><span class="num">${Math.round(d.craft)}</span> craft. ${d.craft>=75?'You play it four times in a row. This is the one.':d.craft>=55?'That is a proper song.':d.craft>=38?'It has something. The next will have more.':'Everybody writes a few of these.'}</p><p class="lyr">${themeLines(d).map(e).join('<br>')}</p><div class="row"><button class="go" data-a="record" data-v="${d.id}">Record it</button><button data-a="shut">Keep it on paper</button></div>`)},
  studio(v){R0.st=v;drawRec()},
  mplay(){if(Music.now)Music.stop();else{stopSong();Music.volume(S.opts.vol/100);Music.mix(R0.m);Music.play(R0.x,{kind:'hook',loop:true})}$('#mplay').textContent=Music.now?'Stop the loop':'Play the loop'},
  mask(){R0.asks--;R0.said=mixHint(S,R0.x,R0.m);const t=dlg.scrollTop;drawRec();dlg.scrollTop=t},
@@ -103,33 +107,32 @@ const A={
  buy(v){const g=GEAR.find(x=>x.id===v);if(S.money<g.p)return;S.money-=g.p;S.gear.push(v);S.mood=clamp(S.mood+5);note(S,`Bought: ${g.n.toLowerCase()}.`);scene.k='room';save();render()},
  move(){const h=HOMES[S.home+1];if(S.money<h.buy)return;S.money-=h.buy;S.home++;S.mood=clamp(S.mood+12);note(S,`Moved: ${h.n}.`,'big');scene={k:'room',pose:'play',tod:'dusk'};save();render()},
  async export(){const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));try{await navigator.clipboard.writeText(code);toast('Save code copied.')}catch{open(`<h2>Your save code</h2><textarea id="code" rows="6" readonly>${code}</textarea><button class="go" data-a="shut">Done</button>`);$('#code').select()}},
- import(){open(`<h2>Load a save code</h2><label>Paste it here<textarea id="code" rows="6"></textarea></label><p><small>This replaces the career you are playing.</small></p><div class="row"><button class="go" data-a="doimport">Load it</button><button data-a="shut">Cancel</button></div>`)},
- doimport(){try{const s=valid(JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))));if(!s)throw 0;shut();app.innerHTML='';begin(s);toast('Career loaded.')}catch{toast('That code did not work. Copy the whole thing and try again.')}},
- title(){stopSong();save(true);A.old=S;S=null;nu=null;startScreen(A.old)},
+ import(){if(!S&&!freeSlot())return toast('All four careers are taken. Delete one first.');open(`<h2>Load a save code</h2><label>Paste it here<textarea id="code" rows="6"></textarea></label><p><small>${S?'This replaces the career you are playing.':'It goes into an empty place.'}</small></p><div class="row"><button class="go" data-a="doimport">Load it</button><button data-a="shut">Cancel</button></div>`)},
+ doimport(){try{const s=valid(JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))));if(!s)throw 0;if(!S)useSlot(freeSlot());shut();app.innerHTML='';begin(s);toast('Career loaded.')}catch{toast('That code did not work. Copy the whole thing and try again.')}},
+ title(){stopSong();save(true);S=null;nu=null;startScreen()},
  set(v){const mx=setMax(pg.g),i=pg.ids.indexOf(v);if(i>=0)pg.ids.splice(i,1);else{if(pg.ids.length>=mx)pg.ids.shift();pg.ids.push(v)}again(()=>preGig(pg.g))},order(){pg.ids=bestOrder(pg.ids);again(()=>preGig(pg.g))},prod(v){const i=S.opts.prod.indexOf(v);i>=0?S.opts.prod.splice(i,1):S.opts.prod.push(v);again(()=>preGig(pg.g))},price(v){S.opts.price=+v;again(()=>preGig(pg.g))},
  level(v){S.opts.level=v;again(()=>preGig(pg.g))},
  play(){dlg.close();Gig.start({s:S,gig:pg.g,songs:gigSongs(S,pg.ids),level:S.opts.level,done:gigDone})},auto(){gigDone({perf:autoPerf(S)})},
 };
-Object.assign(A,LIFEACT);
+Object.assign(A,LIFEACT,DESIGNACT);
 document.addEventListener('click',ev=>{
   const s=ev.target.closest('.play[data-song]');if(s){playSong(s.dataset.song);return}
   const n=ev.target.closest('[data-nu],[data-look]');if(n){const D=n.dataset;if(S&&D.look){const L=sub.wear?S.stageLook:S.look;if(L[D.look]!==+D.v)A.changed=(A.changed||0)+1;L[D.look]=+D.v;save();const y=scrollY;render();scrollTo(0,y);return}if(!nu)return;if(D.nu)nu[D.nu]=D.v;else nu.look[D.look]=+D.v;const k=D.nu?`[data-nu="${D.nu}"][data-v="${D.v}"]`:`[data-look="${D.look}"][data-v="${D.v}"]`,t=$('.body').scrollTop,y=scrollY;creator();$('.body').scrollTop=t;scrollTo(0,y);$(k)?.focus({preventScroll:true});return}
   const b=ev.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a])A[b.dataset.a](b.dataset.v,b)});
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches?.('g[role=button]')){ev.preventDefault();A.city(ev.target.dataset.v)}});
-document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id==='newform'){nu.name=nu.name.trim()||'Nobody Yet';if(nu.perks.length<2)nu.perks.push(...Object.keys(PERKS).filter(k=>!nu.perks.includes(k)).sort(()=>rnd()-.5).slice(0,2-nu.perks.length));const s=newCareer(nu);nu=null;A.old=null;begin(s);firstNote()}});
+document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id==='newform'){nu.name=nu.name.trim()||'Nobody Yet';if(nu.perks.length<2)nu.perks.push(...Object.keys(PERKS).filter(k=>!nu.perks.includes(k)).sort(()=>rnd()-.5).slice(0,2-nu.perks.length));const s=newCareer(nu);nu=null;useSlot(freeSlot()||slot);begin(s);firstNote()}});
 document.addEventListener('input',ev=>{const t=ev.target,v=t.value;
   if(t.id==='nname'&&nu){nu.name=v;$('.stagep h1').textContent=v||'\u00a0'}if(t.id==='atitle'){S.project.title=v;$('#acov').innerHTML=cover(S.project.cover,v,S.name)}if(t.id==='vol'){S.opts.vol=+v;Music.volume(v/100);save()}
   if(t.id==='rtitle'){L0.title=v;dlg.querySelector('.pickc svg').outerHTML=cover(L0.cover,v,S.name)}
   if(t.id.startsWith('mx-')){R0.m[t.id.slice(3)]=v/100;Music.mix(R0.m)}
-  if(C){if(t.id==='ctitle')C.d.title=v;if(t.id==='cbpm'){C.d.bpm=+v;$('#cbpmv').textContent=v;read()}}});
-document.addEventListener('change',ev=>{const t=ev.target,v=t.value;if(t.id==='csong'){sub.song=v;render()}if(t.id==='fillp'&&v){PLANS[v][1].forEach((a,i)=>{if(i>=S.day)S.plan[i]=a});save();render()}if(t.id==='acon'){S.project.concept=v;again(albumDlg)}if(t.dataset.press){S.project.press[t.dataset.press]=+v;again(albumDlg)}if(!C)return;const M={ctheme:'theme',cgenre:'genre',cprog:'prog',cmode:'mode',ckey:'key',cgroove:'groove'}[t.id];
-  if(M){push();C.d[M]=M==='key'||M==='groove'?+v:v;if(M==='theme'&&!C.edit){C.d.title=songTitle(v);$('#ctitle').value=C.d.title}if(M==='genre'){const G=GENRES[v];C.d.bpm=Math.round((G.bpm[0]+G.bpm[1])/2);C.d.groove=0;Music.mix(G.mix);const on=C.h?.alive;drawCompose();$('#cgenre').focus();if(on){$('#cplay').textContent='Stop';restartLoop()}return}touched()}
+  if(C){if(t.id==='ctitle')C.d.title=v;if(t.id==='cwords'){C.d.words=v;$('#clyr').innerHTML=themeLines(C.d).slice(0,8).map(e).join('<br>')}if(t.id==='cbpm'){C.d.bpm=+v;$('#cbpmv').textContent=v;read()}}});
+document.addEventListener('change',ev=>{const t=ev.target,v=t.value;if(t.id==='csong'){sub.song=v;render()}if(t.id==='dv'){sub.dv=v;render()}if(t.id==='fillp'&&v){PLANS[v][1].forEach((a,i)=>{if(i>=S.day)S.plan[i]=a});save();render()}if(t.id==='acon'){S.project.concept=v;again(albumDlg)}if(t.dataset.press){S.project.press[t.dataset.press]=+v;again(albumDlg)}if(!C)return;if(t.dataset.snd){push();const q={...C.d.snd};v?q[t.dataset.snd]=v:delete q[t.dataset.snd];C.d.snd=Object.keys(q).length?q:null;touched();return}const M={ctheme:'theme',cgenre:'genre',cprog:'prog',cmode:'mode',ckey:'key',cgroove:'groove'}[t.id];
+  if(M){push();C.d[M]=M==='key'||M==='groove'?+v:v;if(M==='theme'&&!C.edit){C.d.title=songTitle(v);$('#ctitle').value=C.d.title}if(M==='genre'){const G=GENRES[v];C.d.bpm=Math.round((G.bpm[0]+G.bpm[1])/2);C.d.groove=0;Music.mix(G.mix);const on=C.h?.alive;drawCompose();$('#cgenre').focus();if(on)startDesk();deskBtns();return}touched()}
   if(t.id==='cbpm')restartLoop()});
 addEventListener('pagehide',()=>save());
 
 // ---------- boot ----------
-function boot(d){const s=valid(d?.S);if(s){S=s;if(d.tab)tab=d.tab;render();cloud();return}
-  A.old=valid(readLocal());startScreen(A.old);
-  cloud().then(c=>{if(c&&!S&&(!A.old||c.saved>(A.old.saved||0))){A.old=c;const n=$('#nname');if(!n)startScreen(c)}})}
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,tab}));
+function boot(d){const s=valid(d?.S);if(s){slot=d.slot||1;S=s;if(d.tab)tab=d.tab;render();cloud();return}
+  startScreen();cloud().then(got=>{if(got&&!S&&!$('#newform')&&!dlg.open)startScreen()})}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,tab,slot}));
 hot?.ready?hot.ready(boot):boot(hot?.data??{});

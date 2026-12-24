@@ -6,11 +6,19 @@ const GROUPS=[['week'],['songs','records','collabs'],['stage','fans','news'],['p
 const ico=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV[k][1]}"/></svg>`;
 let tab='week',sel=0,city='marlow',tour=[],running=false,fast=false,playing=null,scene={k:'room',pose:'play',tod:'dusk'},cap=null,store=null,sub={stage:'cities',news:'headlines',collabs:'all',bank:'over',life:'home',look:'body',wear:0,m:'fans',r:'all'};
 
-// ---------- saving: this browser first, then the person's own row if the page has one ----------
-const readLocal=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
-function save(deep){if(!S)return;S.saved=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
-  if(deep&&store&&!store.busy){store.busy=true;store.doc.set({json:JSON.stringify(S),saved:S.saved}).catch(()=>{}).finally(()=>store.busy=false)}}
-async function cloud(){try{if(!window.claude?.use)return null;const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return null;const id=await user.id();if(!id)return null;const doc=db.doc('data/users/'+id+'/career');const sn=await doc.get();store={doc};if(!sn.exists)return null;return valid(JSON.parse(sn.data().json))}catch{return null}}
+// ---------- saving: four careers, in this browser first, then the person's own rows if the page has them ----------
+const SAVES=4,MEM={},keyOf=n=>n>1?KEY+'-'+n:KEY;let slot=1,warned=0;
+const ls=(k,v)=>{if(v===undefined){try{const x=localStorage.getItem(k);if(x!==null)return x}catch{}return MEM[k]??null}
+  if(v===null){delete MEM[k];try{localStorage.removeItem(k)}catch{}return}MEM[k]=v;try{localStorage.setItem(k,v)}catch{if(!warned++&&!store)toast('This browser will not keep saves. Copy a save code from Settings before you leave.')}};
+const readLocal=n=>{try{return valid(JSON.parse(ls(keyOf(n))))}catch{return null}};
+const careers=()=>[1,2,3,4].map(n=>({n,s:readLocal(n)})).filter(c=>c.s),freeSlot=()=>[1,2,3,4].find(n=>!readLocal(n));
+const useSlot=n=>{slot=n;ls('opening-act-slot',String(n))};
+function save(deep){if(!S)return;S.saved=Date.now();const j=JSON.stringify(S);ls(keyOf(slot),j);
+  if(deep&&store&&!store.busy){store.busy=true;store.at(slot).set({json:j,saved:S.saved}).catch(()=>{}).finally(()=>store.busy=false)}}
+// brings down anything newer than what this browser holds; true if something changed
+async function cloud(){try{if(!window.claude?.use)return false;const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return false;const id=await user.id();if(!id)return false;store={at:n=>db.doc('data/users/'+id+'/career'+(n>1?'-'+n:''))};let got=false;
+  for(let n=1;n<=SAVES;n++)try{const sn=await store.at(n).get();if(!sn.exists||S&&n===slot)continue;const c=valid(JSON.parse(sn.data().json||'null')),l=readLocal(n);if(c&&(!l||(c.saved||0)>(l.saved||0))){ls(keyOf(n),JSON.stringify(c));got=true}}catch{}
+  return got}catch{return false}}
 const valid=s=>s&&s.v===VERSION&&typeof s.name==='string'&&Array.isArray(s.songs)&&Array.isArray(s.plan)&&s.sk&&s.city?migrate(s):null;
 
 function toast(t){const x=$('#toast');x.textContent=t;x.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>x.classList.remove('on'),3600)}
@@ -45,7 +53,7 @@ const bars=(rows,fmt=big)=>{const m=Math.max(1,...rows.map(r=>r[1])),t=rows.redu
 document.addEventListener('pointermove',ev=>{const t=ev.target.closest?.('[data-tip]'),x=$('#tip');if(!t){if(x)x.hidden=true;return}x.hidden=false;x.textContent=t.dataset.tip;x.style.left=clamp(ev.clientX,90,innerWidth-90)+'px';x.style.top=ev.clientY-14+'px';if(x.parentElement!==(dlg.open?dlg:document.body))(dlg.open?dlg:document.body).append(x)});
 
 // ---------- the character creator, also used by the wardrobe ----------
-const BACK={poet:['Notebook kid','You fill journals. Writing and ideas start high.'],conserv:['Conservatoire','Years of lessons. Playing and voice start high, savings low.'],bedroom:['Bedroom producer','You own a laptop. Production starts high.'],street:['Busker','People in town know you. Stagecraft and local fans.']};
+const BACK={poet:['Notebook kid','You fill journals. Writing and ideas start higher.'],conserv:['Conservatoire','Years of lessons. Playing and voice start higher. Your savings went on them.'],bedroom:['Bedroom producer','You own a laptop and very little else. Production starts higher.'],street:['Busker','You know how to hold a pavement. Better on stage, and six people nod at you.']};
 const INST={guitar:'Guitar',keys:'Keys',sampler:'Sampler',mic:'Voice only'};
 const VB={skin:'-30 -236 60 64',face:'-30 -226 60 60',eyes:'-22 -216 45 42',brow:'-22 -217 45 42',nose:'-20 -211 42 39',mouth:'-22 -209 45 42',beard:'-29 -214 59 60',mark:'-22 -212 45 42',hair:'-35 -244 71 84',hl:'-35 -244 71 84',hat:'-37 -248 76 84',glass:'-25 -217 52 50',paint:'-24 -216 47 45',jewel:'-34 -217 70 80',ts:'-50 -189 100 104',pt:'-50 -189 100 104',bot:'-50 -118 100 124',shoe:'-42 -42 84 50',build:'-62 -240 124 248',ht:'-62 -240 124 248',ink:'-56 -217 112 120',bk:'-96 -239 192 210',gl:'-46 -139 92 56',gs:'-70 -171 200 110',strap:'-46 -181 92 90'};
 const THX={hair:{hat:0,hl:0},hl:{hat:0},ink:{ts:0,top:5},bot:{ts:0,pt:0},ts:{bk:0},pt:{bk:0,ts:0},beard:{hat:0,bk:0},eyes:{hat:0,glass:0,paint:0},brow:{hat:0,glass:0,paint:0},nose:{hat:0,glass:0},face:{hat:0},mouth:{beard:0,hat:0},mark:{hat:0,glass:0},paint:{hat:0,glass:0},glass:{hat:0},jewel:{bk:0,beard:0},gl:{ts:0},gs:{},strap:{}};
@@ -56,9 +64,10 @@ const POSES=[['stand','Stand'],['play','Play'],['mic','Sing'],['wave','Wave']];
 const doll=(L,inst,pose)=>`<svg viewBox="-150 -284 300 324" role="img" aria-label="Your character"><path d="M-46-290L-128 14h256L46-290z" fill="#ffd9d6" opacity=".2"/><ellipse cx="0" cy="8" rx="122" ry="20" fill="#ffb59a"/><ellipse cx="0" cy="4" rx="62" ry="9" fill="#2b0911" opacity=".28"/>${person(L,{pose,inst,y:4})}</svg>`;
 let nu=null;
 const CT=[['you','You'],['story','Story'],...LOOKTABS];
-function startScreen(old){const L=old?old.stageLook||old.look:(nu?.look||(nu=freshNu()).look);
-  app.className='';app.innerHTML=`<div class="title">${poster(L,old?old.inst:nu?.inst||'guitar').replace('xMidYMax','xMidYMin')}<div class="tin"><h1>Opening Act</h1><p>Write songs, scrape together a band and play your way from a bedroom in Marlow Bay to an arena.</p>
-  <div class="row">${old?`<button class="go" data-a="continue">Continue as ${e(old.name)}</button><button data-a="create">New career</button>`:'<button class="go" data-a="create">Create your musician</button>'}${Shell.button()}</div>${Shell.tip()?`<small>${Shell.tip()}</small>`:''}${old?`<small>${wk(old.week)[0].toUpperCase()+wk(old.week).slice(1)}. ${big(fans(old))} fans. Starting again replaces this career.</small>`:''}</div></div>`}
+function startScreen(){const all=careers(),top=all.find(c=>c.n===+ls('opening-act-slot'))||[...all].sort((a,b)=>(b.s.saved||0)-(a.s.saved||0))[0],old=top?.s;A.old=old||null;const L=old?old.stageLook||old.look:(nu?.look||(nu=freshNu()).look);
+  app.className='';app.innerHTML=`<div class="title">${poster(L,old?old.inst:nu?.inst||'guitar').replace('xMidYMax','xMidYMin')}<div class="tin"><h1>Opening Act</h1><p>You are nobody yet. Write songs, scrape together a band and play your way from a bedroom in Marlow Bay to an arena.</p>
+  <div class="row">${old?`<button class="go" data-a="continue" data-v="${top.n}">Continue as ${e(old.name)}</button><button data-a="create">New career</button>`:'<button class="go" data-a="create">Create your musician</button>'}${Shell.button()}</div>
+  ${all.length?`<div class="saves"><h2>Your careers, ${all.length} of ${SAVES}</h2>${all.map(c=>`<div>${face(c.s.look)}<div><b>${e(c.s.name)}</b><small>${rankOf(c.s)}. ${wk(c.s.week)[0].toUpperCase()+wk(c.s.week).slice(1)}, ${big(fans(c.s))} fans</small></div><button data-a="continue" data-v="${c.n}">Play</button><button data-a="del" data-v="${c.n}" aria-label="Delete ${e(c.s.name)}">Delete</button></div>`).join('')}</div>`:''}<button class="quiet" data-a="import">Load a save code</button>${Shell.tip()?`<small>${Shell.tip()}</small>`:''}</div></div>`}
 const freshNu=()=>({name:pick(['Juniper','Marlo','Wilder','Sunday','Nell','Cass'])+' '+pick(['Hart','Vale','Rook','Lane','Bloom','Fox']),inst:'guitar',genre:pick(Object.keys(GENRES)),back:'poet',look:randLook(),perks:[],t:'you',pose:'play'});
 function creator(){
   nu=nu||freshNu();const ch=(k,o)=>`<div class="chips">${Object.entries(o).map(([i,n])=>`<button type="button" data-nu="${k}" data-v="${i}" aria-pressed="${nu[k]===i}">${Array.isArray(n)?n[0]:n.n||n}</button>`).join('')}</div>`,i=CT.findIndex(c=>c[0]===nu.t);
@@ -79,8 +88,8 @@ function render(){
   if(!S)return;const act=document.activeElement,fid=act&&act!==document.body?(act.id?'#'+act.id:act.dataset?.a?`[data-a="${act.dataset.a}"]${act.dataset.v?`[data-v="${act.dataset.v}"]`:''}`:act.dataset?.look?`[data-look="${act.dataset.look}"][data-v="${act.dataset.v}"]`:null):null;
   if(!$('#panel')){app.className='game';app.innerHTML=`<aside class="rail"><div class="me"></div><nav aria-label="Sections"></nav></aside><div class="col"><header></header><div class="scene"></div><main id="panel"></main></div><nav class="bar" aria-label="Main sections"></nav>`}
   const d=dots(),inBar=BAR.includes(tab);
-  $('.me').innerHTML=`${face(S.look,1)}<div><h1>${e(S.name)}</h1><small>Year ${year(S)}, week ${weekOf(S)}, ${season(S)}</small></div>`;
-  $('header').innerHTML=`<div class="mob"><b>${e(S.name)}</b><small>Year ${year(S)}, week ${weekOf(S)}</small></div><dl>${[['Cash',cash(S.money)],['Fans',big(fans(S))],['Buzz',Math.round(S.buzz)],['Reputation',Math.round(S.rep)],['Approval',Math.round(approval(S))],['Energy',Math.round(S.energy)]].map(([a,b])=>`<div><dt>${a}</dt><dd class="${a==='Energy'&&S.energy<25||a==='Cash'&&S.money<0?'bad':''}">${b}</dd></div>`).join('')}</dl><button class="go" data-a="run" ${running?'disabled':''}>${S.day?'Carry on':'Start the week'}</button>`;
+  $('.me').innerHTML=`${face(S.look,1)}<div><h1>${e(S.name)}</h1><small><b>${rankOf(S)}</b><br>Year ${year(S)}, week ${weekOf(S)}, ${season(S)}</small></div>`;
+  $('header').innerHTML=`<div class="mob"><b>${e(S.name)}</b><small>${rankOf(S)}. Year ${year(S)}, week ${weekOf(S)}</small></div><dl>${[['Cash',cash(S.money)],['Fans',big(fans(S))],['Buzz',Math.round(S.buzz)],['Reputation',Math.round(S.rep)],['Approval',Math.round(approval(S))],['Energy',Math.round(S.energy)]].map(([a,b])=>`<div class="h${a[0]}"><dt>${a}</dt><dd class="${a==='Energy'&&S.energy<25||a==='Cash'&&S.money<0?'bad':''}">${b}</dd></div>`).join('')}</dl><button class="go" data-a="run" ${running?'disabled':''}>${S.day?'Carry on':'Start the week'}</button>`;
   drawScene();
   $('.rail nav').innerHTML=GROUPS.map(g=>`<div>${g.map(k=>navBtn(k,d)).join('')}</div>`).join('');
   $('.bar').innerHTML=BAR.map(k=>navBtn(k,d)).join('')+`<button data-a="more" ${!inBar?'aria-current="page"':''} ${running?'disabled':''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>${inBar?'More':tab==='work'?'Job':NAV[tab][0].split(' ')[0]}</span>${['records','people','news','rel'].some(k=>d[k])&&inBar?'<i></i>':''}</button>`;

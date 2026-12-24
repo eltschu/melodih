@@ -166,6 +166,8 @@ const GOALS=[
  {id:'song',n:'Write a song of your own',t:s=>s.songs.some(x=>!x.starter),r:{insp:10}},
  {id:'gig',n:'Play your first gig',t:s=>s.stats.gigs>0,r:{stage:2}},
  {id:'release',n:'Release a record',t:s=>s.rel.length>0,r:{buzz:8}},
+ {id:'f10',n:'Ten people who are not family',t:s=>fans(s)>=10,r:{mood:8}},
+ {id:'f100',n:'100 fans',t:s=>fans(s)>=100,r:{mood:8,buzz:3}},
  {id:'k1',n:'1,000 fans',t:s=>fans(s)>=1e3,r:{mood:10}},
  {id:'band',n:'Put a band together',t:s=>s.band.length>=2,r:{tight:10}},
  {id:'ovation',n:'Score 90 or more at a gig',t:s=>s.stats.best>=90,r:{rep:4}},

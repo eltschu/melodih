@@ -19,24 +19,24 @@ const newTitle=theme=>{const w=pick(THEMES[theme].w);return Math.random()<.55?w:
 
 function draftSong(s,genre=s.genre){
   const G=GENRES[genre],theme=pick(Object.keys(THEMES)),prog=pick(G.progs.concat(PROGS.map(p=>p.id).slice(0,3)));
-  return{id:uid(),title:songTitle(theme,s),genre,theme,inst:s.inst,key:Math.floor(rnd(12)),mode:pick(G.modes),bpm:Math.round(rnd(G.bpm[0],G.bpm[1])),prog,groove:Math.floor(rnd(3)),mel:genMelody(genre,prog),seed:Math.floor(rnd(1e6)),status:'draft',craft:0,q:0,plays:0};
+  return{ver:genPart(genre,prog,'ver'),bri:genPart(genre,prog,'bri'),form:[...FORM1],id:uid(),title:songTitle(theme,s),genre,theme,inst:s.inst,key:Math.floor(rnd(12)),mode:pick(G.modes),bpm:Math.round(rnd(G.bpm[0],G.bpm[1])),prog,groove:Math.floor(rnd(3)),mel:genMelody(genre,prog),seed:Math.floor(rnd(1e6)),status:'draft',craft:0,q:0,plays:0};
 }
 // what you hear on paper is most of it; writing skill and inspiration do the rest
 function craftOf(s,song,others=s.songs.filter(x=>x.id!==song.id)){const a=analyse(song,others);return{...a,total:clamp((perk(s,'pitch')?4:0)+a.craft*.5+s.sk.write*.46+s.insp*.06-3)}}
 
 function newCareer(o){
-  const s={v:VERSION,name:o.name,inst:o.inst,genre:o.genre,look:o.look,seed:Math.floor(rnd(1e6)),week:1,money:600,energy:88,mood:72,health:86,insp:55,ideas:3,contacts:4,buzz:3,rep:0,tight:20,world:0,
-    city:Object.fromEntries(CITIES.map(c=>[c.id,c.id==='marlow'?14:0])),sk:{play:16,voice:16,write:16,prod:8,stage:10,biz:6},songs:[],rel:[],gigs:[],band:[],cands:[],gear:[],home:0,label:null,offers:[],manager:false,
+  const s={v:VERSION,name:o.name,inst:o.inst,genre:o.genre,look:o.look,seed:Math.floor(rnd(1e6)),week:1,money:140,energy:88,mood:66,health:86,insp:55,ideas:2,contacts:0,buzz:0,rep:0,tight:10,world:0,
+    city:Object.fromEntries(CITIES.map(c=>[c.id,0])),sk:{play:10,voice:10,write:11,prod:4,stage:4,biz:2},songs:[],rel:[],gigs:[],band:[],cands:[],gear:[],home:0,label:null,offers:[],manager:false,
     trend:Object.fromEntries(Object.keys(GENRES).map(g=>[g,rnd(.85,1.15)])),chart:[],plan:['write','job','practise','rehearse','promote','busk','rest'],day:0,log:[],hist:[],goals:[],pitched:[],lastJob:1,debt:0,
     stats:{gigs:0,best:0,streams:0,peak:999,awards:0,tour:0,arena:false,earned:0},year:{rel:[],best:0},opts:{level:'easy',vol:80}};
-  if(o.back==='conserv'){s.sk.play+=14;s.sk.voice+=5;s.money=250}
-  if(o.back==='bedroom'){s.sk.prod+=16;s.gear.push('laptop');s.money=300}
-  if(o.back==='street'){s.sk.stage+=14;s.city.marlow+=70;s.contacts+=6}
-  if(o.back==='poet'){s.sk.write+=14;s.ideas+=3;s.insp=75}
+  if(o.back==='conserv'){s.sk.play+=14;s.sk.voice+=5;s.money=60}
+  if(o.back==='bedroom'){s.sk.prod+=16;s.gear.push('laptop');s.money=70}
+  if(o.back==='street'){s.sk.stage+=14;s.city.marlow+=6;s.contacts+=2}
+  if(o.back==='poet'){s.sk.write+=14;s.ideas+=2;s.insp=75}
   s.perks=o.perks||[];s.stageLook=o.stageLook||null;migrate(s);for(let i=0;i<44;i++)s.chart.push(rivalSong(s,true));
   const d=draftSong(s);d.starter=true;d.status='written';d.craft=craftOf(s,d).total;d.rec=0;d.q=d.craft*.7;s.songs.push(d);
   s.cands=[candidate(s),candidate(s),candidate(s)];
-  note(s,`You are ${o.name}. You have one song, a bedroom in Marlow Bay and ${money(s.money)}.`,'big');
+  note(s,`You are ${o.name}. Nobody has heard of you. You have one song, a bedroom in Marlow Bay and ${money(s.money)}.`,'big');
   return s;
 }
 function rivalSong(s,old,by){const A=by||pick([...s.wd.art].sort((a,b)=>b.fans*b.heat-a.fans*a.heat).slice(0,14)),g=A.g;return{id:uid(),a:A.n,t:pick(SONGWORDS[0])+' '+pick(SONGWORDS[1]),g,peak:10**rnd(4.6,6.5),age:old?Math.floor(rnd(14)):0,rise:rnd(1,5),fall:rnd(.86,.96)}}
@@ -44,7 +44,11 @@ const rivalStreams=(s,r)=>r.peak*(r.age<r.rise?(r.age+1)/(r.rise+1):r.fall**(r.a
 function candidate(s){const role=pick(Object.keys(ROLES)),lvl=clamp(rnd(18,42)+Math.log10(fans(s)+10)*9+s.contacts*.12,15,97),tr=pick(Object.keys(TRAITS));return{id:uid(),name:pick(FIRST)+' '+pick(LAST),role,skill:Math.round(lvl),trait:tr,fee:Math.round((lvl*lvl/42+8)*(tr==='late'?.6:1)*(1+Math.log10(fans(s)+10)*.16)),loyal:Math.round(rnd(52,72)),look:randLook()}}
 const boost=(s,k)=>{let m=1+(HOMES[s.home].skill||0);if(k==='play'&&has(s,'strings'))m+=.2;if(k==='voice'&&has(s,'mic'))m+=.2;if(k==='prod'&&has(s,'monitors'))m+=.25;if(k==='voice'&&perk(s,'lungs'))m+=.25;return m};
 function train(s,k,amt){const g=amt*boost(s,k)*.8*(1.1-s.sk[k]/100)**1.35*(s.energy<20?.5:1)*(s.mood<25?.7:1);s.sk[k]=clamp(s.sk[k]+Math.max(.03,g));return g}
-function gainFans(s,c,n){const C=cityOf(c),cap=C.size*.62;s.city[c]=Math.max(0,s.city[c]+n*(1-s.city[c]/cap))}
+// nobody passes on the name of a nobody: word of mouth only gets going once there are people to do it
+const word=s=>{const f=fans(s);return f>=4000?1:.3+.7*Math.sqrt(f/4000)};
+const RANKS=[[0,'Nobody'],[10,'Somebody\'s friend'],[60,'Open mic regular'],[250,'Local name'],[1000,'Support act'],[5000,'One to watch'],[25000,'Headliner'],[100000,'Known everywhere'],[400000,'Star'],[1000000,'Superstar'],[4000000,'Legend']];
+const rankN=s=>{const f=fans(s);let i=0;RANKS.forEach((r,k)=>{if(f>=r[0])i=k});return i},rankOf=s=>RANKS[rankN(s)][1];
+function gainFans(s,c,n){if(n>0)n*=word(s);const C=cityOf(c),cap=C.size*.62;s.city[c]=Math.max(0,s.city[c]+n*(1-s.city[c]/cap))}
 const addRep=(s,v)=>s.rep=clamp(s.rep+(v>0?v*(1-s.rep/104)**1.5:v));
 function apply(s,fx){
   for(const k in fx){const v=fx[k];
@@ -144,7 +148,7 @@ function settle(s){
   if(weekOf(s)===52){R.awards=awards(s);R.awards.filter(w=>w.me).forEach(w=>news(s,`${w.n}: ${s.name}`,'At the Golden Reels.','me',1))}if(R.ent){R.ent.sort((a,b)=>a[0]-b[0]);R.news.unshift(...R.ent.slice(0,2).map(x=>`“${x[1]}” enters the Top 40 at ${x[0]}.`),...(R.ent.length>2?[`${plur0(R.ent.length-2)} of yours came in lower down.`]:[]))}worldWeek(s,R);marketWeek(s,R);bankWeek(s,R);s.led.unshift({w:s.week,x:Object.fromEntries(Object.entries(s.tl).map(([k,v])=>[k,Math.round(v)]).filter(x=>x[1]))});if(s.led.length>30)s.led.length=30;s.tl={};s.cash0=s.money;
   s.gigs=s.gigs.filter(g=>g.week>s.week);s.pitched=[];s.day=0;s.week++;
   s.hist.push([s.week,fans(s),Math.round(s.money),Math.round(streams),Math.round(approval(s)),worth(s)]);if(s.hist.length>320)s.hist=s.hist.filter((_,i)=>i%2);
-  R.streams=streams;R.fans=fans(s)-R.fans0;R.goals=checkGoals(s);return R;
+  R.streams=streams;R.fans=fans(s)-R.fans0;{const k=rankN(s);if(k>(s.rank||0)){s.rank=k;R.rank=RANKS[k][1];note(s,`People would call you: ${RANKS[k][1].toLowerCase()}.`,'big')}}R.goals=checkGoals(s);return R;
 }
 function chart(s){return[...s.chart.map(r=>({id:r.id,a:r.a,t:r.t,g:r.g,n:rivalStreams(s,r),wk:r.age})),...s.songs.filter(x=>x.status==='released'&&x.wk).map(x=>({id:x.id,a:s.name,t:x.title,g:x.genre,n:x.wk,wk:x.age,me:true}))].sort((a,b)=>b.n-a.n)}
 function awards(s){

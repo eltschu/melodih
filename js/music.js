@@ -27,10 +27,24 @@ function genMelody(genre,prog){
   return m;
 }
 
+const songChords=(song,part)=>{const d=PROGS.find(p=>p.id===song.prog).d;return part==='bri'?d.map((_,i)=>d[(i+2)%4]):d};
+// verses sit lower than the chorus and leave more air; a bridge goes somewhere new
+const genPart=(genre,prog,part)=>{const m=genMelody(genre,prog);return part==='ver'?m.map((d,i)=>d<0||i%2&&Math.random()<.35?-1:Math.min(5,Math.max(0,d-2))):part==='bri'?m.map((d,i)=>d<0||i%4>1&&Math.random()<.5?-1:Math.min(7,d+1)):m};
+const FORM0=['intro','verse','hook','hook','end'],FORM1=['intro','verse','hook','bridge','hook','end'],SECN={intro:'Intro',verse:'Verse',hook:'Chorus',bridge:'Bridge',end:'Ending'},SECP={hook:'mel',verse:'ver',bridge:'bri'};
+// songs written before sections existed borrow a verse from their chorus
+function fullSong(d){if(!d.ver)d.ver=d.mel.map((x,i)=>x<0||i%2&&(i+d.seed)%3?-1:Math.max(0,x-(x>4?2:1)));if(!d.bri)d.bri=genPart(d.genre,d.prog,'bri');if(!d.form)d.form=[...FORM0];return d}
+function readForm(song){const f=song.form,mean=a=>{const n=a.filter(x=>x>=0);return n.length?n.reduce((x,y)=>x+y,0)/n.length:-1},n=k=>f.filter(x=>x===k).length,tips=[];let v=0;
+  const h=n('hook'),i=f.indexOf('hook'),j=f.indexOf('verse');
+  if(h>=2)v+=22;else tips.push('The chorus should come round at least twice.');if(j>=0&&j<i)v+=16;else tips.push('A verse before the first chorus gives it something to lift from.');
+  if(n('bridge'))v+=12;else if(f.length>5)tips.push('A bridge would break up the repeats.');const len=f.length;if(len>=5&&len<=9)v+=14;else tips.push(len<5?'It is over very quickly.':'It goes on a while. Cut a section.');
+  let run=0;f.forEach((x,k)=>{if(k>1&&x===f[k-1]&&x===f[k-2])run=1});if(run)tips.push('The same section three times in a row is too many.');else v+=8;
+  const a=mean(song.mel),b=mean(song.ver);if(b<0&&n('verse'))tips.push('The verse is empty.');else{const g=a-b;v+=g>=.7&&g<=4?18:g>0?9:0;if(g<.4&&n('verse'))tips.push('Keep the verse lower than the chorus, so the chorus lifts.')}
+  if(!n('bridge')||mean(song.bri)>=0)v+=10;else tips.push('The bridge is empty.');return{v:clamp(v),tips}}
+
 // Reads the hook the way a producer would. Returns 0-100 per quality and a note for each.
 function analyse(song,others=[]){
   const G=GENRES[song.genre],P=PROGS.find(p=>p.id===song.prog),m=song.mel,ns=mel2notes(m),n=ns.length;
-  if(n<3)return{hook:5,harmony:10,shape:5,groove:20,fresh:20,craft:9,tips:['There is barely a tune yet. Paint some notes on the grid.']};
+  if(n<3)return{hook:5,harmony:10,shape:5,groove:20,fresh:20,form:10,craft:9,tips:['There is barely a tune yet. Paint some notes on the grid.']};
   const bar=b=>m.slice(b*8,b*8+8),sim=(a,b)=>{let s=0;for(let i=0;i<8;i++)s+=(a[i]>=0)===(b[i]>=0)?1:0;return s/8},same=(a,b)=>{let s=0,t=0;for(let i=0;i<8;i++)if(a[i]>=0||b[i]>=0){t++;if(a[i]===b[i])s++}return t?s/t:0};
   const near=(v,a,b,f)=>v<a?clamp(100-(a-v)*f):v>b?clamp(100-(v-b)*f):100;
   const rep=(sim(bar(0),bar(2))+sim(bar(1),bar(3)))/2,mot=Math.max(same(bar(0),bar(2)),same(bar(0),bar(1)),same(bar(1),bar(3)));
@@ -57,10 +71,10 @@ function analyse(song,others=[]){
   if(off<.18)tips.push('Everything lands on the beat. Push a note or two off it.');
   if(copy>.5)tips.push('This is very close to one of your older songs.');
   if(!tips.length)tips.push('Nothing to fix. Go and record it.');
-  v.craft=.28*hook+.22*harmony+.2*shape+.16*groove+.14*fresh;v.tips=tips.slice(0,3);return v;
+  const fm=song.form&&song.ver?readForm(song):null;v.form=fm?fm.v:60;if(fm?.tips.length)tips.splice(1,tips[0].startsWith('Nothing')?0:9,...fm.tips),tips[0].startsWith('Nothing')&&tips.shift();v.craft=.25*hook+.2*harmony+.18*shape+.14*groove+.12*fresh+.11*v.form;v.tips=tips.slice(0,3);return v;
 }
 
-const themeLines=(song)=>{const L=THEMES[song.theme].l,o=song.seed%3;return[...L[o],...L[(o+1)%3]]};
+const themeLines=(song)=>{const w=(song.words||'').split('\n').map(x=>x.trim()).filter(Boolean);if(w.length)return Array.from({length:8},(_,i)=>w[i%w.length].slice(0,60));const L=THEMES[song.theme].l,o=song.seed%3;return[...L[o],...L[(o+1)%3]]};
 
 // ---------- the band ----------
 const Music=(()=>{
@@ -113,12 +127,13 @@ const Music=(()=>{
       const body=filt('lowpass',560,.5),bg=ctx.createGain();bg.gain.value=.22;s.connect(body);body.connect(bg);bg.connect(mix);
       nz(t,.05,'highpass',4000,.5,v*.08,g);mix.connect(g);env(g,t,.028,v*1.5,dur,.14);g.connect(o)},
   };
+  const soundOf=song=>{const G=GENRES[song.genre],s=song.snd;return s?{...G,chord:s.c||G.chord,bass:s.b||G.bass}:G};
   const SECT={hook:['hook'],verse:['verse'],full:['intro','verse','hook','hook','end']};
   function arrange(song,kind='hook'){
-    const G=GENRES[song.genre],P=PROGS.find(p=>p.id===song.prog).d,root=48+((song.key+5)%12)-5,mode=song.mode,sev=song.genre==='jazz'||song.genre==='soul',gr=G.g[song.groove]||G.g[0],ev=[];
+    const G=soundOf(song),P0=songChords(song),PB=songChords(song,'bri'),root=48+((song.key+5)%12)-5,mode=song.mode,sev=song.genre==='jazz'||song.genre==='soul',gr=G.g[song.groove]||G.g[0],ev=[];
     const sw=G.swing||.5,at=s=>{const e=G.swing&&song.genre==='jazz'?2:1,u=s/e,b=Math.floor(u/2)*2,f=u-b;return(b+(f<=1?f*sw*2:sw*2+(f-1)*(2-sw*2)))*e/4};
     const lines=themeLines(song);let bar=0;const bars0=[];
-    for(const sec of SECT[kind]||kind){
+    for(const sec of kind==='full'&&song.form?song.form:SECT[kind]||kind){const P=sec==='bridge'?PB:P0;
       const nb=sec==='intro'?2:sec==='end'?1:4;bars0.push({sec,bar});
       for(let b=0;b<nb;b++){
         const B=(bar+b)*4,ch=P[sec==='intro'?b*2:b%4],end=sec==='end';
@@ -129,7 +144,7 @@ const Music=(()=>{
           if(!lite||b===1){if(K!=='.')ev.push({b:q,k:'kick',v:K==='x'?.9:.45});if(S!=='.')ev.push({b:q,k:'snare',v:S==='x'?.8:.4,soft:S==='o'||song.genre==='folk'||song.genre==='jazz'})}
           if(H!=='.')ev.push({b:q,k:'hat',v:(H==='x'?.6:.3)*(s%4?.8:1),open:false});
         }
-        if(b===0&&sec==='hook'&&kind!=='hook')ev.push({b:B,k:'crash'});
+        if(b===0&&(sec==='hook'||sec==='bridge')&&kind==='full')ev.push({b:B,k:'crash'});
         // chords
         const st=G.chord==='strum'?[0,3,6,8,11,14]:G.chord==='pick'?[0,2,4,6,8,10,12,14]:G.chord==='pad'?[0]:song.genre==='jazz'?[0,6,11]:song.genre==='hiphop'?[0,10]:[0,6,10];
         st.forEach((s,i)=>{const d=((st[i+1]??16)-s)/4;
@@ -142,11 +157,11 @@ const Music=(()=>{
           else{const pt=G.bass==='pick'?[0,2,4,6,8,10,12,14]:G.bass==='pulse'?[0,2,3,6,8,10,11,14]:G.bass==='sub'?[0,7,10]:[0,6,8,14];pt.forEach((s,i)=>ev.push({b:B+at(s),k:'bass',n:bl+(G.bass==='pulse'&&i%2?12:0)+(s===14&&G.bass!=='pick'?7:0),d:Math.min(1.6,((pt[i+1]??16)-s)/4*.9),v:.62}))}
         }
         // lead
-        if(sec==='hook'||sec==='verse'){
-          mel2notes(song.mel).filter(o=>o.i>>3===b).forEach((o,j,arr)=>{
-            if(sec==='verse'&&o.i%2&&(o.i+song.seed)%3)return;
-            const d=sec==='verse'?Math.max(0,o.d-(o.d>4?2:1)):o.d,start=B+at((o.i%8)*2);let n=root+12+degSemi(mode,d);
-            ev.push({b:start,k:'lead',n,d:Math.max(.4,o.len*.5*.92),v:.5,deg:o.d,hard:o.i%2===0,line:sec==='hook'?lines[b]:lines[(b+2)%4],w:j/arr.length,alt:sec!=='hook',vow:(o.i+song.seed)%4,hn:sec==='hook'&&kind!=='hook'?root+12+degSemi(mode,d+2):0})});
+        if(SECP[sec]){const own=sec==='hook'?song.mel:sec==='verse'?song.ver:song.bri||song.mel,old=sec==='verse'&&!song.ver;
+          mel2notes(own||song.mel).filter(o=>o.i>>3===b).forEach((o,j,arr)=>{
+            if(old&&o.i%2&&(o.i+song.seed)%3)return;
+            const d=old?Math.max(0,o.d-(o.d>4?2:1)):o.d,start=B+at((o.i%8)*2);let n=root+12+degSemi(mode,d);
+            ev.push({b:start,k:'lead',n,d:Math.max(.4,o.len*.5*.92),v:.5,deg:o.d,hard:o.i%2===0,line:lines[(sec==='hook'?b:b+(sec==='verse'?2:4))%lines.length],w:j/arr.length,alt:sec!=='hook',vow:(o.i+song.seed)%4,hn:sec==='hook'&&kind==='full'?root+12+degSemi(mode,d+2):0})});
         }
       }
       bar+=nb;
@@ -154,11 +169,11 @@ const Music=(()=>{
     return{ev:ev.sort((a,b)=>a.b-b.b),beats:bar*4,parts:bars0};
   }
   function fire(e,t,spb,song,L){
-    const G=GENRES[song.genre],D=buses.drums.in;
+    const G=soundOf(song),D=buses.drums.in;
     if(e.k==='kick')L.drums&&V.kick(t,e.v,D);else if(e.k==='snare')L.drums&&V.snare(t,e.v,D,e.soft);else if(e.k==='hat')L.drums&&V.hat(t,e.v,D);else if(e.k==='crash')L.drums&&V.crash(t,D);
     else if(e.k==='bass')L.bass&&V.bass(t,e.n,e.d*spb,e.v,buses.bass.in,G.bass);
     else if(e.k==='chord'){if(!L.chords)return;const o=buses.chords.in,d=e.d*spb;G.chord==='strum'?V.pluck(t,e.n,d,e.v*1.3,o,2600):G.chord==='pick'?V.pluck(t,e.n,d,e.v*1.4,o,3400):G.chord==='pad'?V.pad(t,e.n,d,e.v,o):G.chord==='keys'?V.keys(t,e.n,d,e.v,o):V.ep(t,e.n,d,e.v*.9,o)}
-    else if(e.k==='lead'){if(!L.lead)return;const o=buses.lead.in,d=e.d*spb;const gst=song.feat&&e.alt;V.voice(t,e.n-(gst?12:0),d,e.v*(gst?1.25:1),o,gst?(e.vow+2)%4:e.vow);const I=song.inst;I==='guitar'?V.pluck(t,e.n,d,e.v*.5,o):I==='keys'?V.ep(t,e.n+12,d,e.v*.16,o):I==='sampler'?V.keys(t,e.n,d,e.v*.2,o):0;if(e.hn)V.voice(t,e.hn,d,e.v*.32,o,e.vow)}
+    else if(e.k==='lead'){if(!L.lead)return;const o=buses.lead.in,d=e.d*spb;const gst=song.feat&&e.alt;V.voice(t,e.n-(gst?12:0),d,e.v*(gst?1.25:1),o,gst?(e.vow+2)%4:e.vow);const I=song.snd?.l||song.inst;I==='guitar'?V.pluck(t,e.n,d,e.v*.5,o):I==='keys'?V.ep(t,e.n+12,d,e.v*.16,o):I==='sampler'?V.keys(t,e.n,d,e.v*.2,o):0;if(e.hn)V.voice(t,e.hn,d,e.v*.32,o,e.vow)}
   }
   function play(song,{kind='hook',loop=false,layers=layersAll,onEnd,delay=.12,rate=1}={}){
     init();stop();const arr=arrange(song,kind),spb=60/song.bpm/rate,h={arr,spb,song,layers,start:ctx.currentTime+delay,alive:true,loops:0,kind,loop};
@@ -179,5 +194,5 @@ const Music=(()=>{
   function miss(){nz(ctx.currentTime,.05,'bandpass',300,2,.25,master)}
   function note(song,d){init();const root=48+((song.key+5)%12)-5;V.voice(ctx.currentTime,root+12+degSemi(song.mode,d),.22,.4,buses.lead.in,0)}
   function volume(v){init();ramp(master.gain,v)}
-  return{init,play,stop,mix,duck,crowd,cheer,blip,miss,note,volume,arrange,get now(){return now},get ctx(){return ctx}};
+  return{init,play,stop,mix,duck,crowd,cheer,blip,miss,note,volume,arrange,soundOf,get now(){return now},get ctx(){return ctx}};
 })();

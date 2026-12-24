@@ -14,7 +14,7 @@ const Gig=(()=>{
     const root=document.getElementById('gig'),cv=root.querySelector('canvas'),v=venueOf(gig.venue);Music.init();const fest=gig.slot!==undefined;
     g={s,v,gig,fest,songs:[...songs],level:LEVELS[level],key:level,done,root,cv,c:cv.getContext('2d'),i:-1,crowd:fest?40:46,combo:0,best:0,hits:0,max:0,holds:0,lift:0,liftT:0,lifts:0,flash:[0,0,0,0],held:[0,0,0,0],ptr:{},pops:[],talk:[],conf:[],burst:[],notes:[],trace:[],paused:false,over:false,prod:fest?[]:PROD.filter(p=>s.opts.prod.includes(p.id)&&v.tier&&!(p.min>v.tier)).map(p=>p.id)};
     if(prod('supp'))g.crowd+=12;
-    g.bg=img(fontCss+Venue.back(Venue.key(v)),'0 0 1200 500',1600,667);
+    g.bg=img(fontCss+Venue.back(Venue.key(v))+designArt(s,v),'0 0 1200 500',1600,667);
     g.acts=[{im:img(person(s.stageLook||s.look,{pose:'play',inst:s.inst})),x:s.band.length?-.05:0,k:1.12}];
     s.band.forEach((b,i)=>g.acts.push({im:img(person(b.look,{pose:b.role==='drums'?'drums':b.role==='bass'?'bass':'play',inst:b.role==='keys'?'keys':'guitar'})),x:b.role==='drums'?.17:b.role==='bass'?.46:b.role==='keys'?-.4:-.72,k:b.role==='drums'?.86:.98,back:b.role==='drums'}));
     g.acts.sort((a,b)=>(b.back?1:0)-(a.back?1:0));
