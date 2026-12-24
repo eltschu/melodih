@@ -12,7 +12,7 @@ function migrate(s){
   s.opts.prod=s.opts.prod||[];s.opts.price=s.opts.price??1;s.stats.bestWeek=s.stats.bestWeek||0;s.stats.sales=s.stats.sales||0;
   if(!s.wd){s.wd={art:[],news:[],on:[],cap:{},shut:{},drift:{},jab:null};RIVALS.forEach(n=>s.wd.art.push(mkArtist(s,n)));for(let i=0;i<6;i++)s.wd.art.push(mkArtist(s));Object.keys(GENRES).forEach(g=>s.wd.drift[g]=rnd(-.01,.01));news(s,'Welcome to Marlow Bay','Population 180,000, not counting gulls.','place');news(s,fill(pick(ANEWS.odd),{a:pick(s.wd.art).n}),'','odd')}
   s.songs.forEach(x=>{if(x.hook===undefined&&x.mel)x.hook=analyse(x,[]).hook});
-  if(s.rank===undefined)s.rank=rankN(s);designInit(s);lifeInit(s);return s;
+  if(s.rank===undefined)s.rank=rankN(s);designInit(s);lifeInit(s);bizInit(s);return s;
 }
 function mkArtist(s,n){const used=new Set(s.wd.art.map(a=>a.n));while(!n||used.has(n))n=pick(BANDA)+' '+pick(BANDB);return{id:uid(),n,g:pick(Object.keys(GENRES)),fans:Math.round(10**rnd(3.2,6.6)),heat:rnd(.4,1.4),rel:Math.round(rnd(25,50)),recs:Math.floor(rnd(6)),look:randLook()}}
 const news=(s,h,x='',k='',me)=>{s.wd.news.unshift({w:s.week,h,x,k,me:!!me});if(s.wd.news.length>70)s.wd.news.length=70};
@@ -98,7 +98,7 @@ function albumRead(s,p){const L=p.ids.map(i=>s.songs.find(x=>x.id===i)).filter(B
 function pressCost(p){return Object.entries(p.press).reduce((a,[k,n])=>a+n*FORMATS[k].cost,0)}
 function scheduleAlbum(s,weeks){const p=s.project;s.money-=pressCost(p);p.week=s.week+weeks;note(s,`“${p.title}” is coming in ${weeks} weeks.`,'big');news(s,`${s.name} names a date for “${p.title}”`,`${p.ids.length} songs. ${CONCEPTS[p.concept].n}.`,'me',1);s.buzz=clamp(s.buzz+4)}
 function doRoll(s,id){const r=ROLL.find(x=>x.id===id),p=s.project;p.done.push(id);s.money-=r.p;if(r.e)s.energy=clamp(s.energy+r.e);p.hype=clamp(p.hype+r.h);if(r.seg)feels(s,r.seg)}
-function albumWeek(s,R){const p=s.project;if(!p||!p.week)return;p.hype=clamp(p.hype+2.5+(s.buzz/30));if(s.week+1<p.week)return;const rd=albumRead(s,p),r=release(s,{title:p.title,ids:p.ids,cover:p.cover,promo:0,type:'Album',read:rd,concept:p.concept,hype:p.hype,stock:p.press});s.project=null;R.album={id:r.id,read:rd,hype:p.hype}}
+function albumWeek(s,R){const p=s.project;if(!p||!p.week)return;p.hype=clamp(p.hype+2.5+(s.buzz/30));if(s.week+1<p.week)return;const rd=albumRead(s,p),r=release(s,{title:p.title,ids:p.ids,cover:p.cover,promo:0,type:'Album',read:rd,concept:p.concept,hype:p.hype,stock:p.press,excl:p.excl});s.project=null;R.album={id:r.id,read:rd,hype:p.hype}}
 const units=r=>Math.round((r.streams||0)/150+(r.phys||0));
 const cert=r=>CERTS.find(c=>units(r)>=c[0])?.[1]||'';
 function salesWeek(s,R){let cash=0;for(const r of s.rel){if(!r.stock)continue;const age=s.week-r.week;for(const k in r.stock){if(!r.stock[k])continue;const F=FORMATS[k],n=Math.min(r.stock[k],Math.round(fans(s)*s.seg.core.p*.011*(s.seg.core.m/55)*F.share*mod(s,'vinyl')*(age<2?5*(1+(r.hype||0)/80):Math.max(.12,.9**age*2))*(r.avg/60)*rnd(.8,1.2)));if(n){r.stock[k]-=n;r.phys=(r.phys||0)+n;s.stats.sales+=n;cash+=n*F.price*(s.label?Math.min(.75,s.label.share+.2):1)}}}
@@ -107,11 +107,11 @@ function salesWeek(s,R){let cash=0;for(const r of s.rel){if(!r.stock)continue;co
 function makeVideo(s,r,i){const V=VIDEOS[i],x=s.songs.filter(y=>r.songs.includes(y.id)).sort((a,b)=>b.q-a.q)[0];s.money-=V.p;s.energy=clamp(s.energy-10);r.video=V.n;x.heat=Math.min(1.8,(x.heat||0)+V.h);s.buzz=clamp(s.buzz+V.b*(1-s.buzz/140));feels(s,{radio:4,party:3});note(s,`Made a video for “${x.title}”.`);return x}
 function deluxe(s,r,ids){ids.forEach(i=>{const x=s.songs.find(y=>y.id===i);Object.assign(x,{status:'released',rel:r.id,heat:1,age:0,wk:0,total:0,push:1});r.songs.push(i)});r.deluxe=true;s.songs.filter(x=>r.songs.includes(x.id)).forEach(x=>x.heat=Math.min(1.2,(x.heat||0)+.3));s.buzz=clamp(s.buzz+7);feels(s,{core:5});note(s,`Released the deluxe edition of “${r.title}”.`,'big')}
 
-function release(s,{title,ids,promo,cover,type,read,concept,hype=0,stock}){
+function release(s,{title,ids,promo,cover,type,read,concept,hype=0,stock,excl}){
   const P=PROMOS[promo]||PROMOS[0],L=ids.map(i=>s.songs.find(x=>x.id===i)),avg0=L.reduce((a,b)=>a+b.q,0)/L.length,avg=read?read.total:avg0,T=type||relType(L.length),push=s.label?s.label.push:1,prev=s.rel[0];
   s.money-=P.p;const pb=(P.b+hype*.62)*(s.label?1.25:1);s.buzz=clamp(s.buzz+pb*(1-s.buzz/150)+(T==='Album'?8:T==='EP'?4:0));
   const soul=perk(s,'soul')?4:0,r={id:uid(),title,type:T,week:s.week,songs:[...ids],cover,avg,streams:0,peak:999,genre:L[0].genre,concept,hype,stock:stock?{...stock}:null,phys:0,label:s.label?.n||'Self-released',rev:PRESS.map(p=>{const v=clamp(avg*1.02+rnd(-13,13)+s.rep*.05+soul,4,99);return{p,v:Math.round(v),t:pick(REVIEWS[v>=66?'hi':v>=40?'mid':'lo'])}})};
-  L.forEach((x,i)=>{const old=x.status==='released';if(T==='Album')x.alb=r.id;if(!old){x.status='released';x.rel=r.id;x.age=0;x.wk=0;x.total=0}const h=(T==='Single'?1.25:i===0?1.1:i<3?.8:.5)*(1+(P.b+hype*.6)/90)*(1+(x.feat?x.feat.tier*.07:0));x.heat=old?Math.max(x.heat,.55*h):h;x.push=push});
+  L.forEach((x,i)=>{const old=x.status==='released';if(T==='Album')x.alb=r.id;if(!old){x.status='released';x.rel=r.id;x.age=0;x.wk=0;x.total=0}const h=(T==='Single'?1.25:i===0?1.1:i<3?.8:.5)*(1+(P.b+hype*.6)/90)*(1+(x.feat?x.feat.tier*.07:0));x.heat=old?Math.max(x.heat,.55*h):h;x.push=push;if(excl&&!old)x.excl={id:excl,until:s.week+12}});if(excl){r.excl=excl;const v=exclPay(s,excl,avg0)*(T==='Album'?2.2:T==='EP'?1.4:1);earn(s,'Exclusives',Math.round(v));s.srv.nextx=s.week+26;s.srv.foll[excl]+=fans(s)*.05;feels(s,{core:-3,radio:-2});news(s,`“${title}” is only on ${SERVICES[excl].n}`,'For twelve weeks.','me',1)}
   const rv=r.rev.reduce((a,b)=>a+b.v,0)/3;addRep(s,(rv-46)*(T==='Album'?.24:T==='EP'?.12:.05));s.mood=clamp(s.mood+(rv>60?8:perk(s,'skin')?3:-1));
   const w=T==='Album'?1.5:T==='EP'?1:.7,hk=L.reduce((a,x)=>a+(x.hook||60),0)/L.length,sw=prev&&prev.genre!==r.genre&&concept!=='wide';
   feels(s,{core:(avg-44)*.2*w,radio:(hk-58)*.16*w+3,pure:(avg-54)*.24*w-(sw?9:0),party:(L.reduce((a,x)=>a+x.bpm,0)/L.length-104)*.08*w});shift(s,'radio',(hk-62)/900+pb/2500);shift(s,'pure',(avg-60)/1200);

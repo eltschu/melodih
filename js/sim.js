@@ -98,8 +98,9 @@ function mixTarget(song){const t={...GENRES[song.genre].mix};Object.keys(t).forE
 function mixScore(song,m){const t=mixTarget(song);return clamp(100-Object.keys(t).reduce((a,k)=>a+Math.max(0,Math.abs(t[k]-m[k])-.03)*115,0))}
 function mixHint(s,song,m){const t=mixTarget(song),fine=has(s,'monitors')||s.sk.prod>50?.05:.09,L={drums:['The drums are bullying everyone.','The drums sound like they are next door.'],bass:['The bass is eating the room.','I can\'t feel the bass at all.'],chords:['The chords are crowding the vocal.','It sounds thin. Bring the chords up.'],lead:['The vocal is sitting in my lap.','I can\'t make out the vocal.']};
   const w=Object.keys(t).map(k=>[k,m[k]-t[k]]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))[0];return Math.abs(w[1])<fine?'That\'s it. Don\'t touch anything.':L[w[0]][w[1]>0?0:1]}
+const roomFit=x=>x.room===undefined?0:(x.room===0?['hiphop','soul'].includes(x.genre):x.room===1?['indie','folk','jazz'].includes(x.genre):x.genre==='synth'||x.bpm<90)?3:x.room===1?0:-2;
 function recordSong(s,song,st,m){const ms=mixScore(song,m);s.money-=st.p;s.energy=clamp(s.energy-10);
-  const perf=(s.sk.play+s.sk.voice)/2;song.rec=clamp(st.b*.5+ms*.22+s.sk.prod*.16+perf*.16+(has(s,'mic')?3:0)+(has(s,'vintage')?5:0));song.q=clamp(song.craft*.58+song.rec*.42);song.status='recorded';song.mix=m;song.studio=st.id;train(s,'prod',1.5);note(s,`Recorded “${song.title}” with ${st.n.toLowerCase().startsWith('phone')?'a phone in the kitchen':st.n}. Quality ${Math.round(song.q)}.`);return{ms,rec:song.rec}}
+  const perf=(s.sk.play+s.sk.voice)/2;song.rec=clamp(st.b*.5+ms*.22+s.sk.prod*.16+perf*.16+(has(s,'mic')?3:0)+roomFit(song)+(has(s,'vintage')?5:0));song.q=clamp(song.craft*.58+song.rec*.42);song.status='recorded';song.mix=m;song.studio=st.id;train(s,'prod',1.5);note(s,`Recorded “${song.title}” with ${st.n.toLowerCase().startsWith('phone')?'a phone in the kitchen':st.n}. Quality ${Math.round(song.q)}.`);return{ms,rec:song.rec}}
 const relType=n=>n===1?'Single':n>=3&&n<=6?'EP':n>=7?'Album':null;
 // ---------- live ----------
 // a city that saw you last week will not all come again this week
@@ -119,10 +120,10 @@ const COVER={id:'cover',title:'Somebody Else\'s Hit',craft:30,q:26,genre:'indie'
 function gigSongs(s,ids){const l=ids.map(i=>s.songs.find(x=>x.id===i)).filter(Boolean);return l.length?l:[COVER]}
 // ---------- the week ends ----------
 function settle(s){
-  const R={income:[],costs:[],news:[],fans0:fans(s)};let streams=0,roy=0,split=0;const F0=fans(s);
+  const R={income:[],costs:[],news:[],fans0:fans(s)};let streams=0,roy=0,pay=0;const F0=fans(s);
   const out=s.songs.filter(x=>x.status==='released');
-  out.forEach(x=>{const n=weekStreams(s,x);x.prev=x.wk;x.wk=Math.round(n);x.total+=x.wk;streams+=n;x.age++;const hold=clamp(.74+x.q*.0024,.74,.965);x.heat=Math.max(.012*(x.q/50)**2,x.heat*hold);s.rel.forEach(r=>{if(r.id===x.rel||r.id===x.alb)r.streams+=x.wk});if(x.feat?.split)split+=x.wk*.5});
-  const sh=s.label?s.label.share:.88,gross=(streams-split)*.0042*mod(s,'pay');roy=gross*sh;
+  out.forEach(x=>{const sv=serviceWeek(s,x,weekStreams(s,x)),n=sv.n;pay+=sv.pay;x.prev=x.wk;x.wk=Math.round(n);x.total+=x.wk;streams+=n;x.age++;const hold=clamp(.74+x.q*.0024,.74,.965);x.heat=Math.max(.012*(x.q/50)**2,x.heat*hold);s.rel.forEach(r=>{if(r.id===x.rel||r.id===x.alb)r.streams+=x.wk});});
+  const sh=s.label?s.label.share:.88,gross=pay*mod(s,'pay');roy=gross*sh;
   if(s.label&&s.label.recoup>0){const t=Math.min(roy,s.label.recoup);s.label.recoup-=t;roy-=t;if(t>5)R.news.push(`${s.label.n} kept ${money(t)} of royalties against your advance. ${money(s.label.recoup)} to go.`)}
   s.stats.streams+=streams;if(roy>.5){R.income.push(['Streaming royalties',roy]);s.money+=roy;s.stats.earned+=roy}
   const gain=streams*.0052*(1-Math.min(.93,F0/(F0+260000)))*(out.length?clamp(out.reduce((a,x)=>a+x.q*x.wk,0)/Math.max(1,streams)/55,.3,1.7):0)*(.62+approval(s)/145);
@@ -144,21 +145,13 @@ function settle(s){
   // trouble
   if(s.money<0){s.debt++;if(s.debt===2)R.news.push('You are overdrawn. A few café shifts would help.');if(s.debt>=5){const o=s.home;s.home=0;s.money=60;s.debt=0;s.mood=clamp(s.mood-18);if(s.gear.length>1&&s.gear.some(g=>g!=='cat')){const g=[...s.gear].reverse().find(g=>g!=='cat');s.gear=s.gear.filter(x=>x!==g);R.news.push(`You sold the ${GEAR.find(x=>x.id===g).n.toLowerCase()} to clear your debts${o?' and moved back into your old bedroom':''}.`)}else R.news.push('Your family cleared the overdraft. You promised it was the last time.');note(s,'You hit the bottom of the overdraft and started again.','bad')}}else s.debt=0;
   if(s.health<8){s.health=42;s.energy=60;s.mood=clamp(s.mood-10);s.gigs=s.gigs.filter(g=>g.week>s.week+1);s.week++;s.buzz*=.7;R.news.push('You collapsed. The doctor prescribed a week of nothing, and next week\'s shows were cancelled.');note(s,'Exhaustion. A lost week.','bad')}
-  salesWeek(s,R);collabWeek(s,R);albumWeek(s,R);fanWeek(s,R);lifeWeek(s,R);s.stats.bestWeek=Math.max(s.stats.bestWeek,Math.round(streams));
-  if(weekOf(s)===52){R.awards=awards(s);R.awards.filter(w=>w.me).forEach(w=>news(s,`${w.n}: ${s.name}`,'At the Golden Reels.','me',1))}if(R.ent){R.ent.sort((a,b)=>a[0]-b[0]);R.news.unshift(...R.ent.slice(0,2).map(x=>`“${x[1]}” enters the Top 40 at ${x[0]}.`),...(R.ent.length>2?[`${plur0(R.ent.length-2)} of yours came in lower down.`]:[]))}worldWeek(s,R);marketWeek(s,R);bankWeek(s,R);s.led.unshift({w:s.week,x:Object.fromEntries(Object.entries(s.tl).map(([k,v])=>[k,Math.round(v)]).filter(x=>x[1]))});if(s.led.length>30)s.led.length=30;s.tl={};s.cash0=s.money;
+  salesWeek(s,R);collabWeek(s,R);albumWeek(s,R);fanWeek(s,R);lifeWeek(s,R);bizWeek(s,R);s.stats.bestWeek=Math.max(s.stats.bestWeek,Math.round(streams));
+  if(R.ent){R.ent.sort((a,b)=>a[0]-b[0]);R.news.unshift(...R.ent.slice(0,2).map(x=>`“${x[1]}” enters the Top 40 at ${x[0]}.`),...(R.ent.length>2?[`${plur0(R.ent.length-2)} of yours came in lower down.`]:[]))}worldWeek(s,R);marketWeek(s,R);bankWeek(s,R);s.led.unshift({w:s.week,x:Object.fromEntries(Object.entries(s.tl).map(([k,v])=>[k,Math.round(v)]).filter(x=>x[1]))});if(s.led.length>30)s.led.length=30;s.tl={};s.cash0=s.money;
   s.gigs=s.gigs.filter(g=>g.week>s.week);s.pitched=[];s.day=0;s.week++;
   s.hist.push([s.week,fans(s),Math.round(s.money),Math.round(streams),Math.round(approval(s)),worth(s)]);if(s.hist.length>320)s.hist=s.hist.filter((_,i)=>i%2);
   R.streams=streams;R.fans=fans(s)-R.fans0;{const k=rankN(s);if(k>(s.rank||0)){s.rank=k;R.rank=RANKS[k][1];note(s,`People would call you: ${RANKS[k][1].toLowerCase()}.`,'big')}}R.goals=checkGoals(s);return R;
 }
 function chart(s){return[...s.chart.map(r=>({id:r.id,a:r.a,t:r.t,g:r.g,n:rivalStreams(s,r),wk:r.age})),...s.songs.filter(x=>x.status==='released'&&x.wk).map(x=>({id:x.id,a:s.name,t:x.title,g:x.genre,n:x.wk,wk:x.age,me:true}))].sort((a,b)=>b.n-a.n)}
-function awards(s){
-  const rs=s.year.rel.map(i=>s.rel.find(r=>r.id===i)).filter(Boolean),win=[],F=Math.log10(fans(s)+10);
-  const cat=(n,score,by)=>{const others=s.wd.art.map(a=>a.n).sort(()=>rnd()-.5).slice(0,3).map(a=>({a,v:rnd(56,90)}));const nom=score>60,all=[...others,...(nom?[{a:s.name,v:score,me:true,by}]:[])].sort((a,b)=>b.v-a.v);win.push({n,nom,list:all.map(x=>x.a),w:all[0].a,me:!!all[0].me,by})};
-  const alb=rs.filter(r=>r.type!=='Single').sort((a,b)=>b.avg-a.avg)[0],sg=[...rs].sort((a,b)=>b.avg-a.avg)[0];
-  cat('Record of the year',alb?alb.avg*.8+F*4.4:0,alb?.title);cat('Song of the year',sg?sg.avg*.72+F*5:0,sg?.title);cat('Best live act',s.stats.gigs>8?s.stats.best*.5+s.sk.stage*.28+F*3.4:0,'the live show');cat('Breakthrough artist',s.stats.awards?0:F*13+s.rep*.25,'the year you had');
-  const n=win.filter(w=>w.me).length;s.stats.awards+=n;if(n){addRep(s,n*5);s.buzz=clamp(s.buzz+n*14);s.mood=clamp(s.mood+14);note(s,`Won ${n} Golden Reel${n>1?'s':''} in year ${year(s)}.`,'big')}else note(s,`The Golden Reels, year ${year(s)}. You went home with a gift bag.`);
-  s.year={rel:[],best:0};return win;
-}
 function checkGoals(s){const got=[];for(const g of GOALS)if(!s.goals.includes(g.id)&&g.t(s)){s.goals.push(g.id);apply(s,g.r);got.push(g);note(s,`Milestone: ${g.n}.`,'big')}return got}
 
 // ---------- business ----------
